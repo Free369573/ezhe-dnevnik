@@ -327,11 +327,11 @@ select{padding:9px 10px;border-radius:10px;border:1.5px solid var(--line);backgr
    <div style="margin:12px 4px 0;font-size:13px;text-align:left">
     <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0">
      <input type="checkbox" id="ezConsentOffer" style="margin-top:4px;accent-color:var(--pal)">
-     <span>Принимаю условия <a href="https://dnevnik-swart.vercel.app/oferta.html" style="color:var(--accent)">оферты</a> на подписку «Ежедневник»</span>
+     <span>Принимаю условия <a href="https://ezhe-dnevnik.vercel.app.vercel.app/oferta.html" style="color:var(--accent)">оферты</a> на подписку «Ежедневник»</span>
     </label>
     <label style="display:flex;gap:8px;align-items:flex-start;margin:6px 0">
      <input type="checkbox" id="ezConsentPolicy" style="margin-top:4px;accent-color:var(--pal)">
-     <span>Даю согласие на обработку персональных данных согласно <a href="https://dnevnik-swart.vercel.app/policy.html" style="color:var(--accent)">политике конфиденциальности</a></span>
+     <span>Даю согласие на обработку персональных данных согласно <a href="https://ezhe-dnevnik.vercel.app.vercel.app/policy.html" style="color:var(--accent)">политике конфиденциальности</a></span>
     </label>
    </div>
    <button class="gold-btn" id="giftEz">Купить в подарок ✦</button>
@@ -414,7 +414,7 @@ var ezId = (tge && tge.initDataUnsafe && tge.initDataUnsafe.user) ? tge.initData
 var ezAccess = false;
 if(!tge || !tge.initData) ezAccess = true;
 try{
-  fetch('https://dnevnik-swart.vercel.app/api/paid?product=ez')
+  fetch('https://ezhe-dnevnik.vercel.app.vercel.app/api/paid?product=ez')
     .then(function(r){ return r.json(); })
     .then(function(ids){ if(ids.indexOf(ezId) !== -1) ezAccess = true; })
     .catch(function(){});
@@ -755,7 +755,7 @@ async function createEzInvoice(gift){
  if(!tge||!tge.initData){ezhMsg('Открой ежедневник внутри Telegram — так мы свяжем оплату с тобой');return}
  ezhMsg('Создаём страницу оплаты...');
  try{
-  var res=await fetch('https://dnevnik-swart.vercel.app/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tge.initData,product:'ezhe',currency:ezCur,method:ezMethod,gift:gift})});
+  var res=await fetch('https://ezhe-dnevnik.vercel.app.vercel.app/api/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tge.initData,product:'ezhe',currency:ezCur,method:ezMethod,gift:gift})});
   var j={};try{j=await res.json()}catch(e2){}
   if(j.ok&&j.url){ezhMsg('');openPay(j.url)}
   else ezhMsg(j.error||'Не получилось — попробуйте ещё раз');
@@ -778,7 +778,7 @@ $('ezGiftSave').addEventListener('click',async function(){
  if(!tge||!tge.initData){ezhMsg('Открой ежедневник внутри Telegram');return}
  ezhMsg('Активируем код...');
  try{
-  var res=await fetch('https://dnevnik-swart.vercel.app/api/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tge.initData,code:code})});
+  var res=await fetch('https://ezhe-dnevnik.vercel.app.vercel.app/api/gift',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({initData:tge.initData,code:code})});
   var j={};try{j=await res.json()}catch(e2){}
   if(j.ok){
    ezAccess=true;
