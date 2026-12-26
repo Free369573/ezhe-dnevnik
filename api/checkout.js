@@ -1,0 +1,112 @@
+import crypto from "crypto";
+
+function checkInitData(initData) {
+  try {
+    const params = new URLSearchParams(initData);
+    const hash = params.get("hash");
+    params.delete("hash");
+    const dc = [...params.entries()].sort().map(p => p[0] + "=" + p[1]).join("\n");
+    const sk = crypto.createHmac("sha256", "WebAppData").update(process.env.BOT_TOKEN).digest();
+    return crypto.createHmac("sha256", sk).update(dc).digest("hex") === hash;
+  } catch (e) { return false; }
+}
+
+// соответствие счёт → покупатель храним в Supabase (таблица invoices)
+async function sbUpsertInvoice(id, data) {
+  const r = await fetch(process.env.SUPABASE_URL + "/rest/v1/invoices", {
+    method: "POST",
+    headers: {
+      apikey: process.env.SUPABASE_KEY,
+      Authorization: "Bearer " + process.env.SUPABASE_KEY,
+      "Content-Type": "application/json",
+      Prefer: "resolution=merge-duplicates"
+    },
+    body: JSON.stringify([{ id: id, data: data }])
+  });
+  if (!r.ok) {
+    const t = await r.text();
+    throw new Error("Supabase " + r.status + ": " + t.slice(0, 200));
+  }
+}
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") return res.status(405).json({ ok: false, error: "POST only" });
+
+  const initData = (req.body && req.body.initData) || "";
+  if (!checkInitData(initData)) {
+    return res.status(200).json({ ok: false, error: "Открой дневник внутри Telegram" });
+  }
+  let user = {};
+  try { user = JSON.parse(new URLSearchParams(initData).get("user") || "{}"); } catch (e) {}
+  const tgId = user.id;
+  const name = user.first_name || "клиентка";
+  if (!tgId) return res.status(200).json({ ok: false, error: "Не удалось определить пользователя" });
+
+  try {
+    const isGift = !!(req.body && req.body.gift);
+    const product = (req.body && req.body.product) === "ezhe" ? "ezhe" : "dnevnik";
+    const CURS = ['RUB','EUR','USD'];
+    const currency = CURS.includes(req.body && req.body.currency) ? req.body.currency : 'RUB';
+    const AMOUNTS = {
+      RUB: product === "ezhe"
+        ? Number(process.env.LAVA_EJ_AMOUNT || 255)
+        : Number(process.env.LAVA_AMOUNT || 490),
+      EUR: product === "ezhe"
+        ? Number(process.env.LAVA_EJ_AMOUNT_EUR || process.env.LAVA_AMOUNT_EUR || 5.54)
+        : Number(process.env.LAVA_AMOUNT_EUR || 5.54),
+      USD: product === "ezhe"
+        ? Number(process.env.LAVA_EJ_AMOUNT_USD || process.env.LAVA_AMOUNT_USD || 5.93)
+        : Number(process.env.LAVA_AMOUNT_USD || 5.93)
+    };
+    const METHODS = {
+      RUB: { card: "SMART_GLOCAL", sbp: "PAY2ME" },
+      EUR: { card: "UNLIMINT", paypal: "PAYPAL" },
+      USD: { card: "UNLIMINT", paypal: "PAYPAL" }
+    };
+    const m = (req.body && req.body.method) || "card";
+    const provider = METHODS[currency][m] || METHODS[currency].card;
+    const payMethod = provider === "PAY2ME" ? "SBP" : undefined;
+    const offerId = product === "ezhe"
+      ? (process.env.LAVA_EJ_OFFER_ID || process.env.LAVA_OFFER_ID)
+      : process.env.LAVA_OFFER_ID;
+    const amount = AMOUNTS[currency];
+    const base = process.env.URL || "https://dnevnik-swart.vercel.app";
+
+    const body = {
+      email: tgId + "@dnevnik.bot",
+      offerId: offerId,
+      currency: currency,
+      amount: amount,
+      paymentProvider: provider,
+      successful_return_url: base + "/?paid=1",
+      failure_return_url: base + "/?paid=0",
+      cancel_return_url: base + "/?paid=0"
+    };
+    if (payMethod) body.paymentMethod = payMethod;
+
+    const r = await fetch("https://gate.lava.top/api/v3/invoice", {
+      method: "POST",
+      headers: {
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+        "X-Api-Key": process.env.LAVA_API_KEY
+      },
+      body: JSON.stringify(body)
+    });
+    const j = await r.json();
+    const url = j.paymentUrl || j.url || (j.invoice && j.invoice.paymentUrl);
+    const invId = String(j.id || j.invoiceId || (j.invoice && j.invoice.id) || j.contractId || "");
+    if (!r.ok || !url || !invId) {
+      console.log("LAVA create error:", r.status, JSON.stringify(j));
+      return res.status(200).json({ ok: false, error: "Lava не создала счёт (" + r.status + ")" });
+    }
+    try {
+      await sbUpsertInvoice(invId, { id: tgId, name: name, gift: isGift, product: product });
+    } catch (e) {
+      console.log("invoice map save error:", e.message);
+    }
+    return res.status(200).json({ ok: true, url: url });
+  } catch (e) {
+    return res.status(200).json({ ok: false, error: "Сеть недоступна: " + e.message });
+  }
+}
