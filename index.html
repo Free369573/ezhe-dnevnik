@@ -426,6 +426,7 @@ var S=load()||{name:'',lang:'ru',pal:'navy',tasks:{},notes:[],products:[]};
 if(!L[S.lang])S.lang='ru';
 if(!PAL[S.pal])S.pal='navy';
 if(!S.notes||Array.isArray(S.notes)){var _old=Array.isArray(S.notes)?S.notes:[];S.notes={};S.notes[ymd(new Date())]=_old}
+if(!Array.isArray(S.products))S.products=[];
 /* ---- доступ к ежедневнику ---- */
 var tge = window.Telegram && window.Telegram.WebApp;
 var ezId = (tge && tge.initDataUnsafe && tge.initDataUnsafe.user) ? tge.initDataUnsafe.user.id : 0;
@@ -720,10 +721,12 @@ function renderProducts(){
   del.onclick=function(){S.products.splice(i,1);save();renderProducts()};
   row.appendChild(ch);row.appendChild(sp);row.appendChild(del);box.appendChild(row);
  });
+ $('prodTitle').textContent=t.prodTitle+' ('+S.products.length+')';
 }
 function addProduct(){
  var v=$('prodText').value.trim();
  if(!v){$('prodForm').style.display='none';return}
+ if(!Array.isArray(S.products))S.products=[];
  S.products.push({t:v,done:false});save();renderProducts();
  $('prodText').value='';$('prodForm').style.display='none';
 }
