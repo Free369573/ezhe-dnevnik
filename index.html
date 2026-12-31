@@ -728,7 +728,7 @@ function addProduct(){
  if(!v){$('prodForm').style.display='none';return}
  if(!Array.isArray(S.products))S.products=[];
  S.products.push({t:v,done:false});save();renderProducts();
- $('prodText').value='';$('prodForm').style.display='none';
+ $('prodText').value='';$('prodText').blur();$('prodForm').style.display='none';
 }
 $('prodSave').addEventListener('click',addProduct);
 $('prodText').addEventListener('keydown',function(e){if(e.key==='Enter')addProduct()});
